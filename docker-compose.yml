@@ -1,0 +1,35 @@
+services:
+  kafka:
+    image: apache/kafka:4.0.0
+    container_name: kafka7-broker
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:29093
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:29093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"]
+      interval: 5s
+      timeout: 10s
+      retries: 12
+
+  kroxylicious:
+    image: quay.io/kroxylicious/kroxylicious:0.20.0
+    container_name: kafka7-proxy
+    depends_on:
+      kafka:
+        condition: service_healthy
+    command: ["--config", "/opt/kroxylicious/config/kroxylicious-config.yaml"]
+    volumes:
+      - ./proxy-config:/opt/kroxylicious/config:ro
+      # filter JAR built by `make build` — picked up from the libs classpath
+      - ./filter/target/kafka7-filter.jar:/opt/kroxylicious/libs/kafka7-filter.jar:ro
+    ports:
+      - "9192:9192"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

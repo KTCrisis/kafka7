@@ -1,0 +1,34 @@
+# kafka7 POC — Kroxylicious 0.20.x configuration
+# Schema reference: https://kroxylicious.io/documentation/0.20.0/
+# NOTE: the virtualClusters/gateways syntax moved between minor versions —
+# if the proxy refuses this file, diff against the version's proxy guide first.
+
+management:
+  endpoints:
+    prometheus: {}
+
+filterDefinitions:
+  - name: event7-governance
+    type: Event7Governance
+    config:
+      # host.docker.internal = event7 backend running on the WSL host (port 8000)
+      baseUrl: http://host.docker.internal:8000
+      verdictPath: /api/v1/schemas/ids/%d/verdict
+      cacheTtlSeconds: 300
+      failOpen: true
+      blockOnWarn: false
+      allowUnframed: true
+
+defaultFilters:
+  - event7-governance
+
+virtualClusters:
+  - name: demo
+    targetCluster:
+      bootstrapServers: kafka:9092
+    gateways:
+      - name: default
+        portIdentifiesNode:
+          bootstrapAddress: 0.0.0.0:9192
+    logNetwork: false
+    logFrames: false
